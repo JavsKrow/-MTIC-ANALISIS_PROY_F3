@@ -1,119 +1,143 @@
-# MAGA · Observatorio de precios agrícolas
+# Observatorio de precios agrícolas — MAGA
 
-**Proyecto de Análisis de la Información · Fase 3**  
-Maestría en Tecnologías de la Información y la Comunicación — USAC
+**Proyecto académico · Fase 3: Despliegue de resultados**  
+Maestría en Tecnologías de la Información y la Comunicación · Universidad de San Carlos de Guatemala  
+Curso: Análisis de la Información
 
-Aplicación interactiva en **Streamlit + Plotly** para contar la historia del comportamiento de los precios mayoristas de tomate, papa Loman y chile pimiento en el mercado **La Terminal** (Guatemala). Conserva el alcance, las unidades comerciales y la metodología de las Fases 1 y 2.
+Aplicación interactiva para consultar el comportamiento histórico de los precios mayoristas de tres productos agrícolas en el mercado La Terminal, Guatemala. El tablero reúne los hallazgos del análisis exploratorio, las predicciones del modelo estadístico y sus principales limitaciones.
 
-## Lo que incluye
+El proyecto utiliza **Python, Streamlit y Plotly**. Los datos proceden del Sistema de Información de Mercados del Ministerio de Agricultura, Ganadería y Alimentación (MAGA).
 
-| Sección | Contenido | Relación con los objetivos |
-|---|---|---|
-| **Panorama** | Historia mensual, media móvil, KPI y comparaciones en índice base 100 | Evolución histórica |
-| **Comportamiento** | Volatilidad, frecuencia de cambios, heatmap estacional, correlaciones y K-means | Variación, patrones, relaciones y perfiles |
-| **Predicciones** | Regresión Lineal Múltiple, evaluación temporal, línea observado/proyectado, MAPE según horizonte | Capacidad de estimación y límites |
-| **Metodología** | Alcance, conclusiones responsables, recomendaciones y cinco lecciones | Comunicación y discusión de resultados |
+## Alcance del estudio
 
-La app tiene filtros de producto y de años. Este repositorio está dedicado exclusivamente al dashboard de la Fase 3, sin modificar el repositorio académico de la Fase 2. Los filtros de historia **no modifican** las métricas fijas de la evaluación cronológica del modelo; cuando se carga un nuevo archivo validado, las métricas se recalculan de manera explícita.
+Se analizan registros **mensuales** de tres productos, conservando las presentaciones comerciales utilizadas por el MAGA:
 
-## 1. Ejecutar en tu equipo
+| Producto | Presentación |
+|---|---|
+| Tomate de cocina, grande, de primera | Caja de 45–50 lb |
+| Papa Loman, lavada, grande, de primera | Quintal |
+| Chile pimiento, grande, de primera | Caja de 90–100 unidades |
 
-Requiere Python 3.11 o 3.12 y conexión a Internet para instalar dependencias la primera vez.
+La base de referencia contiene **1,029 observaciones**, distribuidas en **343 meses por producto**, desde enero de 1998 hasta julio de 2026. Los valores están expresados en quetzales (GTQ).
+
+Las comparaciones entre productos se realizan mediante indicadores porcentuales. Los precios nominales no son directamente comparables porque corresponden a unidades comerciales distintas.
+
+## Contenido del dashboard
+
+| Sección | Información presentada |
+|---|---|
+| **Panorama** | Evolución mensual, media móvil, indicadores generales y selección de períodos |
+| **Comportamiento** | Variabilidad, cambios destacados, patrones por mes, correlaciones y perfiles anuales |
+| **Predicciones** | Precios observados frente a estimados, errores del modelo y proyecciones a cinco meses |
+| **Metodología** | Procedimiento de análisis, alcance, conclusiones, recomendaciones y lecciones aprendidas |
+
+Los filtros permiten explorar productos y períodos históricos. Las métricas predictivas mantienen su propio período de evaluación y no se recalculan al cambiar los filtros visuales.
+
+## Modelo predictivo
+
+Se utiliza una **Regresión Lineal Múltiple independiente para cada producto**, con precios de meses anteriores y variables de calendario. La selección de variables compara cuatro configuraciones mediante validación cronológica de 2022 y 2023.
+
+Para la base original, la configuración seleccionada incorpora precios de **1, 2, 3, 6 y 12 meses anteriores**, junto con dos variables que representan el mes del año.
+
+La evaluación retrospectiva de un mes comprende **enero de 2024 a julio de 2026**. Se utilizan las métricas MAE, RMSE y MAPE, además de una referencia sencilla: conservar el precio del mes anterior. También se examinan errores para horizontes de uno a cinco meses.
+
+Las proyecciones se generan desde el último mes observado y se identifican de forma separada de los registros oficiales. Una predicción a varios meses puede utilizar estimaciones previas como entradas, por lo que su incertidumbre aumenta.
+
+**Consideración importante:** durante la validación de 2022–2023 el modelo no superó, en promedio, a la referencia sencilla. Su desempeño varía entre productos, períodos y horizontes. Las estimaciones no representan precios oficiales ni constituyen recomendaciones automáticas de compra o venta.
+
+## Estructura del repositorio
+
+```text
+.
+├── app.py                         # Interfaz y visualizaciones de Streamlit
+├── pipeline.py                    # Preparación, análisis y modelo estadístico
+├── data/
+│   ├── precios_preparados.csv      # Base mensual utilizada por la aplicación
+│   ├── metricas_fase2.csv          # Resultados de referencia del modelo
+│   ├── validacion_fase2.csv
+│   ├── proyecciones_fase2.csv
+│   └── evaluacion_horizontes_fase2.csv
+├── tests/
+│   └── test_pipeline.py           # Pruebas de integridad y reproducción
+├── .github/workflows/tests.yml    # Ejecución automática de pruebas
+├── .streamlit/config.toml         # Configuración visual
+├── .streamlit/secrets.toml.example
+├── requirements.txt
+├── requirements-dev.txt
+└── README.md
+```
+
+## Ejecución local
+
+Se requiere Python 3.11 o 3.12.
 
 ```bash
 python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-
+source .venv/bin/activate       # macOS o Linux
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Abre la dirección que indica Streamlit, normalmente `http://localhost:8501`.
+En Windows PowerShell, el entorno virtual se activa con `.venv\Scripts\Activate.ps1`.
 
-**Vista previa sin instalación:** se entrega como archivo HTML independiente en Google Drive (no se publica dentro del repositorio para evitar duplicar datos y archivos grandes). Contiene las cifras originales, permite recorrer las secciones, elegir productos y modificar el período, pero no procesa archivos nuevos. La versión completa es `app.py`.
+La aplicación se abre en la dirección local proporcionada por Streamlit, habitualmente `http://localhost:8501`.
 
-## 2. Publicar en Streamlit Community Cloud
+## Despliegue en Streamlit Community Cloud
 
-1. Utiliza el repositorio que ya creaste: **[`JavsKrow/-MTIC-ANALISIS_PROY_F3`](https://github.com/JavsKrow/-MTIC-ANALISIS_PROY_F3)**. No necesitas crear otro.
-2. El código ya está publicado en la rama `main`: comprueba que `app.py`, `pipeline.py`, `requirements.txt` y la carpeta `data/` aparezcan en la raíz del repositorio.
-3. Entra a [share.streamlit.io](https://share.streamlit.io/) con GitHub y selecciona **Create app → Yup, I have an app**.
-4. Configura estos valores:
-   - **Repository:** `JavsKrow/-MTIC-ANALISIS_PROY_F3`
-   - **Branch:** `main`
-   - **Main file path:** `app.py`
-   - **Python:** `3.12`
-5. Deja **Secrets vacío** para desplegar inicialmente el dashboard público en modo consulta, sin activar carga administrativa de datos. Tras el primer despliegue, verifica las cuatro secciones, los filtros y los resultados con corte a **julio de 2026**.
+El repositorio está organizado para desplegarse directamente desde la rama principal:
 
-**Seguridad y publicación:** no publiques contraseñas ni tokens en GitHub. La autenticación administrativa se configura posteriormente en Streamlit Cloud > Settings > Secrets. Mantén `.streamlit/secrets.toml` excluido, como indica `.gitignore`.
+| Parámetro | Valor |
+|---|---|
+| Repositorio | `JavsKrow/-MTIC-ANALISIS_PROY_F3` |
+| Rama | `main` |
+| Archivo principal | `app.py` |
+| Versión de Python | `3.12` |
 
-**Repositorio público:** los datos del MAGA son públicos. Nunca introduzcas contraseñas reales en GitHub. Mantén `.streamlit/secrets.toml` fuera del repositorio.
+Las dependencias están declaradas en `requirements.txt`. El despliegue se realiza desde [Streamlit Community Cloud](https://share.streamlit.io/), mediante la conexión del repositorio de GitHub. Para la consulta pública no es necesario configurar credenciales de administración.
 
-El despliegue necesita una autorización inicial del dueño de la cuenta. Con las herramientas actuales de este chat no se puede realizar el inicio de sesión o la publicación final por ti.
+## Actualización de información
 
-## 3. Actualizar los resultados con un nuevo ZIP del MAGA
+El tablero admite la incorporación de un nuevo **ZIP de precios mensuales del MAGA**, mediante una función administrativa con acceso restringido.
 
-La app incorpora una actualización **protegida por contraseña**, diferente de los filtros públicos:
+El proceso:
 
-1. Configura en los **Secrets** de Streamlit Community Cloud el valor `ADMIN_PASSWORD` usando una contraseña larga, única y privada. En local puedes definir `MAGA_ADMIN_PASSWORD` como variable de entorno.
-2. Abre la app, entra en **Actualización controlada** y escribe la clave.
-3. Sube el **ZIP CSV mensual oficial** del MAGA. El sistema valida los tres productos, sus unidades, fechas, precios, continuidad y duplicados **antes** de recalcular.
-4. Tras aprobarse la validación, la app recalcula estadísticas, patrones, correlaciones, grupos, métricas y predicciones de cinco meses desde el **último mes observado**.
-5. Descarga el ZIP de resultados. **Importante:** esta actualización es solo para tu sesión. Para actualizar la app pública de forma permanente reemplaza `data/precios_preparados.csv` en el repositorio con `01_datos_preparados.csv` generado y publícalo mediante GitHub.
+1. Selecciona los registros de los tres productos y sus presentaciones comerciales.
+2. Valida estructura, fechas, precios, duplicados y continuidad mensual.
+3. Recalcula indicadores, relaciones y agrupaciones.
+4. Ejecuta nuevamente el procedimiento predictivo y genera estimaciones desde el último mes observado.
+5. Permite descargar los datos procesados y los resultados.
 
-### ¿Por qué no se guardan automáticamente los cambios públicos?
+**La actualización dentro de la aplicación es temporal y afecta únicamente a la sesión activa.** Para que los datos nuevos queden disponibles públicamente, debe reemplazarse el archivo `data/precios_preparados.csv` por el CSV validado y registrar el cambio en GitHub. El siguiente despliegue utilizará esa base.
 
-Community Cloud no garantiza la persistencia de los archivos locales de la aplicación. Además, permitir una carga pública sin autenticación generaría riesgos de integridad. La publicación permanente se realiza mediante el repositorio, con revisión humana. Esta decisión hace que la app sea reproducible y segura para compartir.
+La función administrativa se habilita mediante `ADMIN_PASSWORD` en los secretos de Streamlit o la variable de entorno local `MAGA_ADMIN_PASSWORD`. No deben almacenarse contraseñas en el repositorio.
 
-Si deseas una actualización **totalmente automática**, se puede incorporar una etapa posterior con GitHub Actions o almacenamiento persistente, pero requiere credenciales, programación y controles adicionales. **No se anuncia como tiempo real**: el ritmo de datos depende de la publicación oficial del MAGA.
+El tablero no consulta automáticamente nuevas publicaciones del MAGA. La frecuencia de actualización depende de la disponibilidad de datos oficiales y de la incorporación de una nueva versión validada.
 
-## 4. Integridad y trazabilidad
+## Pruebas
 
-- Datos originales de referencia: **enero de 1998 a julio de 2026**, **1,029 observaciones** (343 por producto).
-- Moneda: **GTQ**, actor **Mayorista**, periodicidad **Mensual**, mercado **La Terminal**.
-- **Tomate:** caja de 45–50 lb; **papa Loman:** quintal; **chile pimiento:** caja de 90–100 unidades.
-- Los datos observados y las estimaciones se distinguen visualmente y nunca se combinan como si fueran observaciones.
-- La regresión usa rezagos de 1, 2, 3, 6 y 12 meses más `mes_sin` y `mes_cos`, tras comparar cuatro configuraciones mediante validación cronológica de 2022–2023.
-- Las métricas originales se evaluaron de enero de 2024 a julio de 2026 contra la referencia de conservar el último precio conocido.
-- Se comprueba retrospectivamente la precisión para horizontes de 1–5 meses.
-- K-means agrupa perfiles **producto-año** completos; el valor de Spearman describe asociación, no causalidad.
-
-**Advertencia:** durante la validación 2022–2023, el modelo elegido no superó en promedio a la referencia sencilla. Los errores de un mes no son representativos de todos los horizontes. No hay intervalos de confianza calibrados y no se incluyen variables climáticas ni logísticas. No utilizar los pronósticos como cotizaciones oficiales ni como recomendaciones automáticas de compra/venta.
-
-## 5. Pruebas y estructura
+Las pruebas comprueban la integridad de la muestra, la concordancia de las principales métricas con la Fase 2, la validación de registros incorrectos y el desplazamiento de las proyecciones al agregar un mes de información.
 
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q tests/test_pipeline.py
 ```
 
-Se comprueba la concordancia con las métricas y predicciones originales de Fase 2, la calidad de fechas y precios, la detección de duplicados y una actualización simulada hasta agosto de 2026.
+El flujo de GitHub Actions ejecuta estas pruebas en cambios enviados a `main` y en solicitudes de integración.
 
-```text
--MTIC-ANALISIS_PROY_F3/
-├── app.py                     # Dashboard completo en Streamlit
-├── pipeline.py                # Preparación, EDA, K-means y regresión
-├── data/
-│   ├── precios_preparados.csv  # Base pública validada (corte julio 2026)
-│   ├── metricas_fase2.csv      # Archivo de verificación
-│   └── ...                     # Referencias predictivas de la Fase 2
-├── tests/test_pipeline.py     # Pruebas reproducibles
-├── requirements.txt
-├── .streamlit/config.toml
-├── .streamlit/secrets.toml.example
-├── requirements-dev.txt        # pytest, solo para pruebas locales
-└── README.md
-```
+## Limitaciones
 
-## Fuentes
+- El estudio se restringe a **La Terminal**, tres productos y precios **mayoristas mensuales**; no representa el precio al consumidor ni todos los mercados de Guatemala.
+- Los indicadores de asociación y estacionalidad describen comportamientos históricos; no demuestran relaciones causales.
+- El modelo se basa en precios anteriores y calendario. No incorpora directamente variables climáticas, producción, demanda o costos logísticos.
+- No se han estimado intervalos de predicción calibrados. Las cifras futuras deben interpretarse como referencias sujetas a error.
+- Las actualizaciones requieren validación y publicación de los nuevos datos; no constituyen un servicio de precios en tiempo real.
 
-- [MAGA — Sistema de Información de Mercados / datos abiertos](https://precios.maga.gob.gt/otros/datos-abiertos/)
-- [Documentación oficial de Streamlit](https://docs.streamlit.io/)
-- [Documentación oficial de Plotly](https://plotly.com/python/)
-- [scikit-learn: LinearRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LinearRegression.html)
-- [Hyndman y Athanasopoulos, *Forecasting: Principles and Practice*](https://otexts.com/fpp3/)
+## Fuentes y documentación
 
----
+- [MAGA — Sistema de Información de Mercados, datos abiertos](https://precios.maga.gob.gt/otros/datos-abiertos/)
+- [Streamlit — Documentación](https://docs.streamlit.io/)
+- [Plotly — Python](https://plotly.com/python/)
+- [Scikit-learn — Regresión lineal](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LinearRegression.html)
+- Hyndman, R. J., y Athanasopoulos, G. (2021). [*Forecasting: Principles and Practice*](https://otexts.com/fpp3/), 3.ª edición.
 
-**Declaración de responsabilidad:** desarrollo académico basado en datos oficiales. Las conclusiones, limitaciones, fuentes y cambios del modelo deben revisarse antes de cualquier uso fuera de esta investigación.
+Este repositorio corresponde al componente de visualización y despliegue de resultados del proyecto académico. El alcance metodológico, la interpretación de hallazgos y la declaración de herramientas utilizadas se desarrollan en el informe de la Fase 3.
