@@ -37,7 +37,7 @@ Abre la dirección que indica Streamlit, normalmente `http://localhost:8501`.
 ## 2. Publicar en Streamlit Community Cloud
 
 1. Utiliza el repositorio que ya creaste: **[`JavsKrow/-MTIC-ANALISIS_PROY_F3`](https://github.com/JavsKrow/-MTIC-ANALISIS_PROY_F3)**. No necesitas crear otro.
-2. Descomprime `MAGA_Fase3_JavsKrow_Streamlit.zip` y sube **su contenido al nivel raíz** del repositorio existente (debe verse `app.py` directamente al abrir la página principal de GitHub, no dentro de otra carpeta). También puedes hacerlo con Git desde la terminal.
+2. El código ya está publicado en la rama `main`: comprueba que `app.py`, `pipeline.py`, `requirements.txt` y la carpeta `data/` aparezcan en la raíz del repositorio.
 3. Entra a [share.streamlit.io](https://share.streamlit.io/) con GitHub y selecciona **Create app → Yup, I have an app**.
 4. Configura estos valores:
    - **Repository:** `JavsKrow/-MTIC-ANALISIS_PROY_F3`
