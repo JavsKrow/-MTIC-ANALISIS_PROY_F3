@@ -109,7 +109,7 @@ El proceso:
 
 **La actualización dentro de la aplicación es temporal y afecta únicamente a la sesión activa.** Para que los datos nuevos queden disponibles públicamente, debe reemplazarse el archivo `data/precios_preparados.csv` por el CSV validado y registrar el cambio en GitHub. El siguiente despliegue utilizará esa base.
 
-La función administrativa se habilita mediante `ADMIN_PASSWORD` en los secretos de Streamlit o la variable de entorno local `MAGA_ADMIN_PASSWORD`. No deben almacenarse contraseñas en el repositorio.
+La función administrativa está oculta en la navegación pública. Para habilitarla se configura `ADMIN_PASSWORD` en los secretos de Streamlit o `MAGA_ADMIN_PASSWORD` como variable de entorno local. El acceso se realiza mediante la dirección de la aplicación seguida de `?admin=1` y requiere la contraseña correspondiente. El parámetro de la URL no sustituye la autenticación. No deben almacenarse contraseñas en el repositorio.
 
 El tablero no consulta automáticamente nuevas publicaciones del MAGA. La frecuencia de actualización depende de la disponibilidad de datos oficiales y de la incorporación de una nueva versión validada.
 
