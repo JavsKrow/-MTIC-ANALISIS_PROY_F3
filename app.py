@@ -241,11 +241,13 @@ with st.sidebar:
     else:
         intervalo = (miny, maxy)
     st.caption(f"**Datos hasta:** {mes_anio(cutoff)} · mercado La Terminal")
-    st.divider()
-    with st.expander("↻ Actualización controlada", expanded=False):
-        st.caption("La versión pública es de consulta. Para cargar un nuevo ZIP hace falta una contraseña de administración, configurada fuera del código.")
-        password = clave_admin()
-        if password:
+    # La administración no forma parte de la navegación pública.
+    # El parámetro de URL solo permite acceder a la pantalla; la clave sigue siendo obligatoria.
+    password = clave_admin()
+    if password and st.query_params.get("admin") == "1":
+        st.divider()
+        with st.expander("Administración de datos", expanded=True):
+            st.caption("Acceso reservado para actualizar los registros del MAGA.")
             if not st.session_state.get("admin_verificado", False):
                 intento = st.text_input("Clave de administración", type="password", key="admin_password_input")
                 if st.button("Desbloquear", use_container_width=True):
@@ -255,12 +257,11 @@ with st.sidebar:
                     else:
                         st.error("Clave incorrecta.")
             else:
-                st.success("Modo administrador habilitado en esta sesión")
+                st.success("Administración habilitada en esta sesión")
                 archivo = st.file_uploader("Nuevo ZIP mensual CSV del MAGA", type=["zip"])
                 if archivo and st.button("Validar y recalcular", type="primary", use_container_width=True):
                     try:
                         preparado = preparar_zip(archivo.getvalue())
-                        # Ejecutar antes de reemplazar la vista: fallos no corrompen lo anterior.
                         calcular_analisis(preparado)
                         st.session_state["datos_cargados"] = preparado
                         st.rerun()
@@ -272,9 +273,7 @@ with st.sidebar:
                 if st.button("Restaurar datos originales", use_container_width=True):
                     st.session_state.pop("datos_cargados", None)
                     st.rerun()
-                st.caption("La actualización es temporal hasta guardar el nuevo CSV en el repositorio. No modifica datos para otros usuarios.")
-        else:
-            st.info("Habilita ADMIN_PASSWORD en los secretos de Streamlit para permitir actualizaciones administrativas.")
+                st.caption("La actualización de esta sesión no modifica la versión pública.")
     st.caption("Fuente: MAGA · Sistema de Información de Mercados")
 
 filtrado = hist.loc[hist["Anio"].between(*intervalo)].copy()
