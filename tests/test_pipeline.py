@@ -14,6 +14,7 @@ from pipeline import DataQualityError, ejecutar_todo, preparar_zip, validar_prep
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Se reutiliza la misma base durante las pruebas para comparar resultados de forma consistente.
 @pytest.fixture(scope="module")
 def original():
     return pd.read_csv(ROOT / "data" / "precios_preparados.csv")
@@ -24,6 +25,7 @@ def result(original):
     return ejecutar_todo(original)
 
 
+# Estas pruebas confirman que la muestra y los cálculos siguen coincidiendo con la Fase 2.
 def test_misma_muestra_del_estudio(result):
     df=result["datos"]
     assert len(df)==1029
@@ -64,6 +66,7 @@ def test_modelo_identico_a_fase_dos(result):
     assert m["horizontes"].groupby("Horizonte")["Meses"].min().to_list()==[31,30,29,28,27]
 
 
+# También se comprueba que los datos incorrectos no pasen a las gráficas ni al modelo.
 def test_rechaza_precio_no_numerico(original):
     broken=original.copy()
     broken["Precio"]=broken["Precio"].astype(object)
@@ -91,6 +94,7 @@ def test_rechaza_gaps(original):
         validar_preparados(broken)
 
 
+# Se agrega un mes de prueba para verificar que las nuevas proyecciones avancen correctamente.
 def test_actualizacion_zip_hasta_agosto(original):
     add=original[original["Periodo"].eq("2026-07")].copy()
     add["Fecha"]="2026-08-01"
