@@ -32,7 +32,7 @@ st.set_page_config(
     menu_items={"About": "Proyecto de Análisis de la Información · USAC · Datos públicos del MAGA."},
 )
 
-# Los estilos mantienen una apariencia uniforme y ajustan el diseño a distintos tamaños de pantalla.
+# Aquí ajusté los colores, los espacios y cómo se acomoda el tablero en pantallas pequeñas.
 STYLE = r"""
 <style>
 :root {color-scheme: light;}
@@ -113,7 +113,7 @@ h3 {font-size:1.15rem !important; font-weight:750 !important;}
 st.markdown(STYLE, unsafe_allow_html=True)
 
 
-# Estas funciones dan el mismo formato a las tarjetas, los títulos y las gráficas.
+# Reutilizo estas funciones para no tener que repetir el diseño de cada tarjeta o gráfica.
 def html_block(title: str, body: str, small: str = "") -> None:
     st.markdown(f'<div class="soft-panel"><div class="small">{small}</div><div class="lead">{title}</div><div class="copy">{body}</div></div>', unsafe_allow_html=True)
 
@@ -167,7 +167,7 @@ def mes_anio(fecha: pd.Timestamp) -> str:
     return f"{MESES_LARGOS[fecha.month - 1]} de {fecha.year}"
 
 
-# Se guardan en memoria los datos y resultados para no recalcularlos al cambiar cada filtro.
+# Como Streamlit se ejecuta otra vez al mover un filtro, así evitamos hacer los mismos cálculos de nuevo.
 @st.cache_data(show_spinner=False)
 def datos_iniciales() -> pd.DataFrame:
     return pd.read_csv(DATA_FILE, encoding="utf-8-sig")
@@ -178,9 +178,8 @@ def calcular_analisis(data: pd.DataFrame) -> dict:
     return ejecutar_todo(data)
 
 
-# La clave de administración se consulta fuera del código y no se muestra en el tablero público.
+# La contraseña se lee de la configuración del servidor; no hace falta escribirla aquí.
 def clave_admin() -> str | None:
-    # Nunca publicar una contraseña dentro del código ni del repositorio.
     try:
         secreto = st.secrets.get("ADMIN_PASSWORD", None)
     except Exception:
@@ -188,7 +187,7 @@ def clave_admin() -> str | None:
     return secreto or os.environ.get("MAGA_ADMIN_PASSWORD")
 
 
-# Al actualizar los datos, los resultados pueden descargarse juntos en un archivo ZIP.
+# Si cargamos precios nuevos, dejamos los resultados listos para descargarlos en un ZIP.
 def zip_resultados(analisis: dict) -> bytes:
     archivos = archivos_para_descarga(analisis)
     memoria = BytesIO()
@@ -207,8 +206,7 @@ def zip_resultados(analisis: dict) -> bytes:
     return memoria.getvalue()
 
 
-# En este menú se elige qué sección y qué producto consultar.
-# ------------------------------ SIDEBAR ------------------------------
+# Desde este menú se cambia de pantalla y se elige el producto que interesa revisar.
 with st.sidebar:
     st.markdown('<div class="brandline">MAGA · USAC / FASE 3</div><div class="brandtitle">Observatorio<br>de precios agrícolas</div><div class="brandnote">Mercado La Terminal, Guatemala</div>', unsafe_allow_html=True)
     st.divider()
@@ -223,7 +221,7 @@ with st.sidebar:
     else:
         producto = "Todos los productos"
 
-# Se usan los datos publicados, salvo que se hayan cargado otros para esta sesión.
+# Normalmente usamos el CSV del repositorio; si cargamos otro, el cambio queda solo en esta sesión.
 if "datos_cargados" in st.session_state:
     df_inicial = st.session_state["datos_cargados"].copy()
     fuente_label = "ARCHIVO CARGADO · SESIÓN ACTUAL"
@@ -248,8 +246,8 @@ with st.sidebar:
     else:
         intervalo = (miny, maxy)
     st.caption(f"**Datos hasta:** {mes_anio(cutoff)} · mercado La Terminal")
-    # La administración no forma parte de la navegación pública.
-    # El parámetro de URL solo permite acceder a la pantalla; la clave sigue siendo obligatoria.
+    # Este panel no aparece cuando alguien entra al dashboard normalmente.
+    # Aunque se agregue ?admin=1 a la dirección, todavía hay que ingresar la contraseña.
     password = clave_admin()
     if password and st.query_params.get("admin") == "1":
         st.divider()
@@ -283,14 +281,14 @@ with st.sidebar:
                 st.caption("La actualización de esta sesión no modifica la versión pública.")
     st.caption("Fuente: MAGA · Sistema de Información de Mercados")
 
-# Los filtros cambian las gráficas, pero no los períodos con los que se evaluó el modelo.
+# El rango de años cambia lo que vemos en las gráficas, no los resultados de las pruebas del modelo.
 filtrado = hist.loc[hist["Anio"].between(*intervalo)].copy()
 seleccion = ORDEN if producto == "Todos los productos" else [producto]
 visible = filtrado[filtrado["Producto_corto"].isin(seleccion)].copy()
 metric = mod["metricas"].set_index("Producto")
 var = eda["variabilidad"].set_index("Producto_corto")
 
-# La portada completa aparece una sola vez; en el resto se priorizan los resultados.
+# Dejé la portada grande solo en Panorama para no repetirla en todas las pantallas.
 if vista == "Panorama":
     st.markdown(f"""<div class="hero"><div class="kicker">{fuente_label}</div>
     <h1>Los precios cuentan una historia.<br>Los datos nos ayudan a entenderla.</h1>
@@ -302,7 +300,7 @@ else:
     <h1>Observatorio de precios agrícolas · La Terminal</h1></div>""", unsafe_allow_html=True)
 st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
 
-# El panorama resume los precios históricos y los indicadores del período seleccionado.
+# Primero mostramos los números del período elegido y después cómo se movió el precio mes a mes.
 if vista == "Panorama":
     st.markdown('<div class="eyebrow">01 / HISTORIA DE LOS PRECIOS</div>', unsafe_allow_html=True)
     heading("¿Qué ha pasado con los precios?",
@@ -330,7 +328,7 @@ if vista == "Panorama":
         heading("Evolución histórica")
     else:
         heading("Evolución histórica", "Índice base 100: cada producto parte del mismo punto para comparar su evolución relativa, no su precio en quetzales.")
-    # Un producto se muestra en quetzales; varios se comparan con un índice base 100.
+    # Con un producto mostramos Q; con varios usamos base 100 porque las unidades de venta son distintas.
     fig = go.Figure()
     if len(seleccion) == 1:
         p = visible.sort_values("Fecha")
@@ -377,7 +375,7 @@ if vista == "Panorama":
         with cols[idx]:
             st.markdown(f"<div class='soft-panel'><div class='small'>{n.upper()}</div><div class='lead'>{v.loc[n,'Cambio_absoluto_medio_pct']:.1f} %</div><div class='copy'>Variación absoluta media mensual · historial completo</div></div>",unsafe_allow_html=True)
 
-# Aquí se exploran los cambios mensuales, los patrones por mes y las relaciones entre productos.
+# En esta parte revisamos cuánto cambian los precios, con qué frecuencia y si hay patrones por mes.
 elif vista == "Comportamiento":
     st.markdown('<div class="eyebrow">02 / HALLAZGOS DEL ANÁLISIS</div>', unsafe_allow_html=True)
     heading("¿Cuánto se mueven los precios?", "Se analizan dos aspectos: cuánto cambia un precio de un mes a otro "
@@ -429,7 +427,7 @@ elif vista == "Comportamiento":
             hovertemplate="%{y} · %{x}<br>Mediana: %{z:.1f}%<extra></extra>"))
     mapa.update_layout(yaxis_autorange="reversed")
     show_plot(plot_style(mapa,280),"seasonality_heatmap")
-    # Los análisis complementarios quedan agrupados para mantener una lectura sencilla.
+    # Dejé las correlaciones y los grupos por año aquí para no llenar la pantalla de gráficas.
     with st.expander("Explorar relaciones, fluctuaciones y agrupaciones",expanded=False):
         tab1,tab2,tab3=st.tabs(["Movimientos destacados","Relaciones","Perfiles anuales"])
         with tab1:
@@ -456,7 +454,7 @@ elif vista == "Comportamiento":
                 hide_index=True,use_container_width=True)
             st.caption("K-means agrupa perfiles producto-año completos. Se calcula con todo el historial disponible, no con los filtros de fecha de la vista.")
 
-# Se muestran las estimaciones, los precios observados y qué tan bien respondió el modelo.
+# Comparamos lo que realmente pasó con lo que estimó el modelo, incluyendo sus errores.
 elif vista == "Predicciones":
     st.markdown('<div class="eyebrow">03 / MODELO Y PRONÓSTICOS</div>',unsafe_allow_html=True)
     heading("¿Qué tan útiles son las predicciones?",
@@ -533,7 +531,7 @@ elif vista == "Predicciones":
                    "La mejora observada en 2024 en adelante no garantiza resultados futuros.")
     st.markdown("<div class='hint'>Variables: precios de 1, 2, 3, 6 y 12 meses anteriores, más dos componentes del calendario. No incluye clima, costos logísticos ni producción.</div>",unsafe_allow_html=True)
 
-# La última vista reúne las conclusiones y las posibles aplicaciones de los hallazgos.
+# Para cerrar, reunimos lo que encontramos y las limitaciones que conviene tener presentes.
 else:
     st.markdown('<div class="eyebrow">04 / CONCLUSIONES Y RECOMENDACIONES</div>',unsafe_allow_html=True)
     heading("¿Qué conclusiones deja el análisis?",
@@ -566,7 +564,7 @@ else:
                    f"el mayor (<strong>{eval_mape.iloc[-1]:.1f} %</strong>). El modelo aporta una referencia, "
                    "pero su error debe considerarse antes de utilizar una estimación.", "03 / PREDICCIÓN")
 
-    # Las recomendaciones se separan según quién pueda utilizar la información.
+    # No todos usan estos precios de la misma manera, por eso las recomendaciones van por tipo de usuario.
     st.markdown('<div class="eyebrow">APLICACIÓN DE LOS RESULTADOS</div>',unsafe_allow_html=True)
     heading("¿Cómo puede aprovecharse esta información?",
             "Las decisiones deben apoyarse en datos observados y cotizaciones vigentes. "

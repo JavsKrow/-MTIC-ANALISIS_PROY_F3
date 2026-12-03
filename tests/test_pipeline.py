@@ -14,7 +14,7 @@ from pipeline import DataQualityError, ejecutar_todo, preparar_zip, validar_prep
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# Se reutiliza la misma base durante las pruebas para comparar resultados de forma consistente.
+# Cargo la base una sola vez para que todas las pruebas partan de los mismos precios.
 @pytest.fixture(scope="module")
 def original():
     return pd.read_csv(ROOT / "data" / "precios_preparados.csv")
@@ -25,7 +25,7 @@ def result(original):
     return ejecutar_todo(original)
 
 
-# Estas pruebas confirman que la muestra y los cálculos siguen coincidiendo con la Fase 2.
+# Primero revisamos que sigan saliendo las 1,029 filas y las cifras de la Fase 2.
 def test_misma_muestra_del_estudio(result):
     df=result["datos"]
     assert len(df)==1029
@@ -36,7 +36,6 @@ def test_misma_muestra_del_estudio(result):
 
 def test_estadisticas_y_variabilidad_del_notebook(result):
     for name, expected in [("estadisticas", "02_estadisticas.csv"), ("variabilidad", "02_variabilidad.csv")]:
-        # Resultado comparable mediante valores verificados de la Fase 2.
         d = result["eda"][name].set_index("Producto_corto")
         if name == "estadisticas":
             assert d.loc["Tomate", "Meses"] == 343
@@ -66,7 +65,7 @@ def test_modelo_identico_a_fase_dos(result):
     assert m["horizontes"].groupby("Horizonte")["Meses"].min().to_list()==[31,30,29,28,27]
 
 
-# También se comprueba que los datos incorrectos no pasen a las gráficas ni al modelo.
+# Simulamos precios, fechas y registros incorrectos para ver si el programa los rechaza.
 def test_rechaza_precio_no_numerico(original):
     broken=original.copy()
     broken["Precio"]=broken["Precio"].astype(object)
@@ -94,7 +93,7 @@ def test_rechaza_gaps(original):
         validar_preparados(broken)
 
 
-# Se agrega un mes de prueba para verificar que las nuevas proyecciones avancen correctamente.
+# Simulamos que llegan los precios de agosto de 2026 para comprobar que el pronóstico avance cinco meses.
 def test_actualizacion_zip_hasta_agosto(original):
     add=original[original["Periodo"].eq("2026-07")].copy()
     add["Fecha"]="2026-08-01"

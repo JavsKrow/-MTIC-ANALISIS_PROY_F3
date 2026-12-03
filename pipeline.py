@@ -15,7 +15,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-# Los productos y sus presentaciones se mantienen iguales a los de las fases anteriores.
+# Estos son los nombres y las presentaciones exactas que usamos al seleccionar los datos del MAGA.
 PRODUCTOS = {
     "Tomate de cocina, grande, de primera": "Caja (45 - 50 lb)",
     "Papa Loman, lavada, grande, de primera": "Quintal",
@@ -43,14 +43,14 @@ class DataQualityError(ValueError):
     """El archivo no cumple las reglas de validación del estudio."""
 
 
-# Se comprueba que la información corresponda al estudio y tenga fechas y precios válidos.
+# Antes de calcular nada, revisamos que el mercado, las fechas y los precios sean los correctos.
 def _normalizar_datos(df: pd.DataFrame, *, desde_zip: bool = False) -> pd.DataFrame:
     faltantes = set(COLUMNAS).difference(df.columns)
     if faltantes:
         raise DataQualityError("Faltan columnas del MAGA: " + ", ".join(sorted(faltantes)))
     work = df.copy()
     if desde_zip:
-        # Se aplican exactamente los criterios comerciales de la Fase 1.
+        # El archivo trae más mercados y productos; aquí nos quedamos con los tres de La Terminal.
         target = (
             work["Actor"].eq("Mayorista")
             & work["Periodicidad"].eq("Mensual")
@@ -73,7 +73,7 @@ def _normalizar_datos(df: pd.DataFrame, *, desde_zip: bool = False) -> pd.DataFr
     ):
         raise DataQualityError("Los registros seleccionados tienen mercado, moneda o unidad distintos de los acordados.")
 
-    # Validar ANTES del filtro temporal para no descartar fechas incorrectas en silencio.
+    # Revisamos las fechas antes de recortar el período para no dejar pasar registros mal escritos.
     work["Fecha"] = pd.to_datetime(work["Fecha"], format="%Y-%m-%d", errors="coerce")
     work["Precio"] = pd.to_numeric(work["Precio"], errors="coerce")
     if work["Fecha"].isna().any():
@@ -88,7 +88,7 @@ def _normalizar_datos(df: pd.DataFrame, *, desde_zip: bool = False) -> pd.DataFr
         raise DataQualityError("Existen registros duplicados para el mismo producto y mes.")
 
     start = pd.Timestamp("1998-01-01")
-    # Mantener el período establecido, pero poder extender el último mes observado.
+    # El historial arranca en 1998, pero puede crecer si el MAGA publica meses nuevos.
     work = work.loc[work["Fecha"] >= start].copy()
     cutoffs = work.groupby("Producto")["Fecha"].max()
     if len(cutoffs) != 3 or cutoffs.nunique() != 1:
@@ -115,7 +115,7 @@ def validar_preparados(df: pd.DataFrame) -> pd.DataFrame:
     return _normalizar_datos(df, desde_zip=False)
 
 
-# El ZIP mensual se revisa antes de seleccionar los registros que utiliza el análisis.
+# El ZIP debe traer un solo CSV mensual; primero lo abrimos y luego aplicamos los filtros.
 def preparar_zip(contenido: bytes, limite_mb: int = 30) -> pd.DataFrame:
     """Carga el ZIP mensual sin extraer rutas ni permitir archivos demasiado grandes."""
     if len(contenido) > limite_mb * 1024 * 1024:
@@ -134,7 +134,7 @@ def preparar_zip(contenido: bytes, limite_mb: int = 30) -> pd.DataFrame:
     return _normalizar_datos(df, desde_zip=True)
 
 
-# Se calculan las variaciones mensuales y la media móvil de cada producto.
+# A cada producto le sacamos el cambio frente al mes anterior y el promedio de los últimos 12 meses.
 def preparar_series(datos: pd.DataFrame) -> pd.DataFrame:
     base = datos.copy()
     base["Producto_corto"] = base["Producto"].map(NOMBRES)
@@ -146,7 +146,7 @@ def preparar_series(datos: pd.DataFrame) -> pd.DataFrame:
     return base
 
 
-# Estos indicadores alimentan las gráficas de evolución, cambios y patrones del tablero.
+# De aquí salen los resúmenes, los patrones por mes y las relaciones entre los productos.
 def calcular_eda(series: pd.DataFrame) -> dict:
     resumen = (series.groupby("Producto_corto")["Precio"].agg(
         Meses="size", Media="mean", Mediana="median", Minimo="min", Maximo="max", Desviacion="std",
@@ -165,7 +165,7 @@ def calcular_eda(series: pd.DataFrame) -> dict:
                [["Producto_corto", "Fecha", "Precio", "Cambio_pct", "Medida"]].reset_index(drop=True))
     cambios = series.pivot(index="Fecha", columns="Producto_corto", values="Cambio_pct")
     corr = cambios[ORDEN].corr(method="spearman")
-    # Para formar los grupos se consideran años completos, no períodos a medio registrar.
+    # Para comparar años completos, dejamos fuera el año que todavía no tenga sus 12 meses.
     full_end = series["Fecha"].max().year - (0 if series["Fecha"].max().month == 12 else 1)
     base = series[series["Anio"].between(1999, full_end)]
     perfiles = (base.groupby(["Producto_corto", "Anio"]).agg(
@@ -198,7 +198,7 @@ def calcular_eda(series: pd.DataFrame) -> dict:
                 seleccion_grupos=prueba)
 
 
-# Las variables del modelo combinan precios de meses anteriores con el mes del año.
+# Para estimar un mes usamos precios anteriores y dos variables que representan el calendario.
 def generar_matriz_modelo(series: pd.DataFrame) -> pd.DataFrame:
     partes = []
     for _, p in series.groupby("Producto_corto", sort=False):
@@ -211,7 +211,7 @@ def generar_matriz_modelo(series: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(partes, ignore_index=True).dropna(subset=["lag_12"]).reset_index(drop=True)
 
 
-# Se mide la diferencia entre los precios reales y los estimados, en Q y en porcentaje.
+# Comparamos el precio real con el estimado para medir cuánto se equivocó el modelo.
 def metricas(y, pron) -> tuple[float, float, float]:
     real, estimado = np.asarray(y, dtype=float), np.asarray(pron, dtype=float)
     return (float(mean_absolute_error(real, estimado)),
@@ -219,7 +219,7 @@ def metricas(y, pron) -> tuple[float, float, float]:
             float(100 * np.mean(np.abs(real - estimado) / real)))
 
 
-# En una proyección de varios meses, cada estimación sirve para calcular la siguiente.
+# Al proyectar varios meses, el siguiente cálculo puede necesitar lo que estimamos en el anterior.
 def pronosticar_recursivo(modelo, precios: np.ndarray, siguiente_mes: pd.Timestamp, meses: int, variables: list[str]):
     historial = list(np.asarray(precios, dtype=float))
     resultado = []
@@ -234,7 +234,7 @@ def pronosticar_recursivo(modelo, precios: np.ndarray, siguiente_mes: pd.Timesta
     return resultado
 
 
-# La configuración del modelo se elige con validación cronológica, sin mezclar meses futuros.
+# Probamos cuatro combinaciones de variables con 2022 y 2023 antes de escoger una.
 def calcular_modelo(series: pd.DataFrame) -> dict:
     modelables = generar_matriz_modelo(series)
     folds = [("2022", "2021-12-01", "2022-01-01", "2022-12-01"),
@@ -260,7 +260,7 @@ def calcular_modelo(series: pd.DataFrame) -> dict:
     elegido = comp.loc[comp["Razon_MAE_media"].le(min_razon + .01)].sort_values(
         ["Variables", "Razon_MAE_media"]).iloc[0]["Configuracion"]
     variables = CANDIDATOS[elegido]
-    # Después se revisa el desempeño con los meses que quedaron fuera del entrenamiento.
+    # Luego comprobamos cómo funciona con meses desde 2024, que no entraron al entrenamiento.
     filas_pred = []
     for producto in ORDEN:
         d = modelables[modelables["Producto_corto"].eq(producto)]
@@ -281,7 +281,7 @@ def calcular_modelo(series: pd.DataFrame) -> dict:
         res.append((producto, d["Medida"].iloc[0], len(d), mae, maer, rmse, rmser, mape, maper, 100 * (1 - mae / maer)))
     metrics = pd.DataFrame(res, columns=["Producto", "Unidad", "Meses", "MAE_Q", "MAE_referencia_Q", "RMSE_Q", "RMSE_referencia_Q", "MAPE_pct", "MAPE_referencia_pct", "Mejora_MAE_pct"])
 
-    # Se compara el error al anticipar de uno a cinco meses con el mismo modelo de evaluación.
+    # También miramos cómo cambia el error si adelantamos la predicción de uno a cinco meses.
     filas_h = []
     last = series["Fecha"].max()
     for producto in ORDEN:
@@ -305,7 +305,7 @@ def calcular_modelo(series: pd.DataFrame) -> dict:
         MAE_referencia_Q=("Error_referencia_Q", "mean"), MAPE_pct=("Error_pct", "mean")))
     horizontes["Mejora_MAE_pct"] = 100 * (1 - horizontes["MAE_Q"] / horizontes["MAE_referencia_Q"])
 
-    # En pronóstico se aprovechan todas las observaciones existentes, no datos futuros.
+    # Para el pronóstico final sí usamos todos los precios reales disponibles hasta el último corte.
     next_date = last + pd.offsets.MonthBegin(1)
     futuro_filas = []
     for producto in ORDEN:
@@ -322,7 +322,7 @@ def calcular_modelo(series: pd.DataFrame) -> dict:
                 horizontes=horizontes, comparacion_horizontes=comp_h, pronosticos=pronosticos)
 
 
-# Aquí se enlazan la validación, el análisis y el modelo sin modificar los archivos originales.
+# Este es el recorrido completo: validar los datos, sacar los indicadores y ejecutar el modelo.
 def ejecutar_todo(preparados: pd.DataFrame) -> dict:
     """No guarda nada ni modifica los archivos originales."""
     datos = validar_preparados(preparados)
@@ -332,7 +332,7 @@ def ejecutar_todo(preparados: pd.DataFrame) -> dict:
     return {"datos": datos, "series": series, "eda": eda, "modelo": modelo, "corte": datos["Fecha"].max()}
 
 
-# Cada resultado se prepara como CSV para facilitar su revisión y actualización.
+# Preparamos cada resultado como CSV para descargarlo sin modificar los archivos de origen.
 def archivos_para_descarga(resultado: dict) -> dict[str, bytes]:
     """Entrega fuentes, hallazgos y predicciones con fecha de corte explícita."""
     csvs = {"01_datos_preparados.csv": resultado["datos"]}
