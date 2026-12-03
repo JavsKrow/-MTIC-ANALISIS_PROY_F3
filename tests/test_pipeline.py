@@ -14,7 +14,7 @@ from pipeline import DataQualityError, ejecutar_todo, preparar_zip, validar_prep
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# Cargo la base una sola vez para que todas las pruebas partan de los mismos precios.
+# Las pruebas comparten la misma base de referencia y ejecutan el análisis una sola vez por módulo.
 @pytest.fixture(scope="module")
 def original():
     return pd.read_csv(ROOT / "data" / "precios_preparados.csv")
@@ -25,7 +25,7 @@ def result(original):
     return ejecutar_todo(original)
 
 
-# Primero revisamos que sigan saliendo las 1,029 filas y las cifras de la Fase 2.
+# Se comprueba que la muestra conserve sus 1,029 registros, tres productos y corte en julio de 2026.
 def test_misma_muestra_del_estudio(result):
     df=result["datos"]
     assert len(df)==1029
@@ -65,7 +65,7 @@ def test_modelo_identico_a_fase_dos(result):
     assert m["horizontes"].groupby("Horizonte")["Meses"].min().to_list()==[31,30,29,28,27]
 
 
-# Simulamos precios, fechas y registros incorrectos para ver si el programa los rechaza.
+# Se introducen datos inválidos, duplicados y meses faltantes para comprobar que la validación los rechace.
 def test_rechaza_precio_no_numerico(original):
     broken=original.copy()
     broken["Precio"]=broken["Precio"].astype(object)
@@ -93,7 +93,7 @@ def test_rechaza_gaps(original):
         validar_preparados(broken)
 
 
-# Simulamos que llegan los precios de agosto de 2026 para comprobar que el pronóstico avance cinco meses.
+# Se simula la incorporación de agosto de 2026 y se comprueba que el nuevo horizonte sea septiembre de 2026 a enero de 2027.
 def test_actualizacion_zip_hasta_agosto(original):
     add=original[original["Periodo"].eq("2026-07")].copy()
     add["Fecha"]="2026-08-01"
